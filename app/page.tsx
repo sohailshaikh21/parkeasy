@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link' // <-- Ye Link add kiya hai
 import { supabase } from '@/lib/supabase'
 import {
   ArrowRight, Bell, CalendarDays, CarFront, Check, ChevronDown, Clock3,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react'
 
 type ParkingSpot = {
+  id: string
   name: string
   area: string
   distance: string
@@ -39,26 +41,22 @@ export default function Page() {
   const [duration, setDuration] = useState('2 hours')
   const [status, setStatus] = useState<'ready' | 'loading' | 'error'>('loading')
   const [saved, setSaved] = useState<string[]>([])
-  
-  // Real data store karne ke liye state
   const [spots, setSpots] = useState<ParkingSpot[]>([])
 
   useEffect(() => {
     async function fetchParkings() {
       try {
         const { data, error } = await supabase.from('parkings').select('*')
-        
         if (error) throw error
-
         if (data) {
-          // Database se aaye data ko UI ke format me convert kar rahe hain
           const formattedData: ParkingSpot[] = data.map((dbSpot) => ({
+            id: dbSpot.id,
             name: dbSpot.name,
             area: dbSpot.area_label,
-            distance: '0.5 mi away', // Abhi ke liye mock
-            price: dbSpot.price_per_hour_paise / 100, // Paise to Rupees/Dollars
+            distance: '0.5 mi away',
+            price: dbSpot.price_per_hour_paise / 100,
             rating: dbSpot.rating,
-            reviews: 128, // Abhi ke liye mock
+            reviews: 128,
             slots: dbSpot.available_slots,
             image: dbSpot.cover_image_url,
             tag: 'Verified', 
@@ -68,7 +66,6 @@ export default function Page() {
         }
         setStatus('ready')
       } catch (err: any) {
-        // Yahan change kiya hai taaki asli error dikhe
         console.error('Error fetching:', err.message || err)
         setStatus('error')
       }
@@ -163,10 +160,12 @@ export default function Page() {
           : status === 'loading' ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[1,2,3,4].map((i) => <div key={i} className="overflow-hidden rounded-[18px] border border-slate-100 bg-white"><div className="h-[155px] animate-pulse bg-slate-100"/><div className="p-4"><div className="h-4 w-3/4 animate-pulse rounded bg-slate-100"/><div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-slate-100"/><div className="mt-5 h-7 w-full animate-pulse rounded bg-slate-100"/></div></div>)}</div> 
           : spots.length === 0 ? <div className="rounded-[20px] border border-slate-100 bg-white px-5 py-10 text-center shadow-sm"><h3 className="mt-3 text-[16px] font-bold">No parking found in DB</h3><p className="mt-1 text-[13px] text-slate-500">Add data in Supabase to see it here.</p></div> 
           : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {spots.map((spot) => <article key={spot.name} className="group overflow-hidden rounded-[18px] border border-slate-100 bg-white shadow-[0_3px_12px_rgba(15,23,42,.035)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_12px_26px_rgba(15,23,42,.1)]">
-              <div className="relative h-[166px] overflow-hidden bg-slate-100"><Image src={spot.image} alt={`Parking at ${spot.name}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px" className="object-cover transition duration-500 group-hover:scale-105" /><span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#0b754b] shadow-sm">{spot.tag}</span><button aria-label={`Save ${spot.name}`} onClick={() => toggleSaved(spot.name)} className={`absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/95 shadow-sm transition hover:scale-105 ${saved.includes(spot.name) ? 'text-red-500' : 'text-slate-500'}`}><Heart size={16} fill={saved.includes(spot.name) ? 'currentColor' : 'none'} /></button><span className="absolute bottom-3 left-3 rounded-full bg-[#e4fbef] px-2.5 py-1 text-[10px] font-bold text-[#0a7e4e]">{spot.slots} spots left</span></div>
-              <div className="p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-[14px] font-bold tracking-[-.2px]">{spot.name}</h3><p className="mt-1 truncate text-[11px] text-slate-500">{spot.area}</p></div><span className="flex shrink-0 items-center gap-1 rounded-md bg-[#fff9e9] px-1.5 py-1 text-[11px] font-bold text-[#a77713]"><Star size={12} fill="currentColor" />{spot.rating}</span></div><div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3"><div><span className="text-[20px] font-extrabold tracking-[-.8px]">₹{spot.price}</span><span className="text-[11px] text-slate-400"> / hour</span></div><span className="text-[10px] text-slate-400">{spot.distance}</span></div></div>
-            </article>)}
+            {spots.map((spot) => (
+              <Link key={spot.id} href={`/detail/${spot.id}`} className="group block overflow-hidden rounded-[18px] border border-slate-100 bg-white shadow-[0_3px_12px_rgba(15,23,42,.035)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_12px_26px_rgba(15,23,42,.1)]">
+                <div className="relative h-[166px] overflow-hidden bg-slate-100"><Image src={spot.image} alt={`Parking at ${spot.name}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px" className="object-cover transition duration-500 group-hover:scale-105" /><span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#0b754b] shadow-sm">{spot.tag}</span><button aria-label={`Save ${spot.name}`} onClick={(e) => {e.preventDefault(); toggleSaved(spot.name)}} className={`absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/95 shadow-sm transition hover:scale-105 ${saved.includes(spot.name) ? 'text-red-500' : 'text-slate-500'}`}><Heart size={16} fill={saved.includes(spot.name) ? 'currentColor' : 'none'} /></button><span className="absolute bottom-3 left-3 rounded-full bg-[#e4fbef] px-2.5 py-1 text-[10px] font-bold text-[#0a7e4e]">{spot.slots} spots left</span></div>
+                <div className="p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-[14px] font-bold tracking-[-.2px]">{spot.name}</h3><p className="mt-1 truncate text-[11px] text-slate-500">{spot.area}</p></div><span className="flex shrink-0 items-center gap-1 rounded-md bg-[#fff9e9] px-1.5 py-1 text-[11px] font-bold text-[#a77713]"><Star size={12} fill="currentColor" />{spot.rating}</span></div><div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3"><div><span className="text-[20px] font-extrabold tracking-[-.8px]">₹{spot.price}</span><span className="text-[11px] text-slate-400"> / hour</span></div><span className="text-[10px] text-slate-400">{spot.distance}</span></div></div>
+              </Link>
+            ))}
           </div>}
         </section>
 
