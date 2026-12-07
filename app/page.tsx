@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link' // <-- Ye Link add kiya hai
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import {
   ArrowRight, Bell, CalendarDays, CarFront, Check, ChevronDown, Clock3,
@@ -95,7 +95,12 @@ export default function Page() {
           </a>
           <div className="flex items-center gap-3">
             <button aria-label="Notifications" className="relative grid size-10 place-items-center rounded-full text-slate-500 transition hover:bg-slate-50 hover:text-[#0B1220]"><Bell size={19} /><span className="absolute right-[8px] top-[7px] size-2 rounded-full border-2 border-white bg-[#16C784]" /></button>
-            <button aria-label="Open profile" className="grid size-9 place-items-center rounded-full bg-[#e7f5ef] text-[12px] font-bold text-[#178c60] ring-2 ring-white"><span>JD</span></button>
+            
+            {/* YAHAN LOGIN BUTTON LAGA HAI */}
+            <Link href="/login" className="grid h-9 px-4 place-items-center rounded-full bg-[#e7f5ef] text-[12px] font-bold text-[#178c60] ring-2 ring-white hover:bg-[#16C784] hover:text-white transition">
+              Login
+            </Link>
+
           </div>
         </div>
       </header>
@@ -177,7 +182,22 @@ export default function Page() {
 
       <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-100 bg-white/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[540px] items-center justify-around">
-          {[{ label: 'Home', icon: Home, active: true }, { label: 'Search', icon: Search, active: false }, { label: 'Bookings', icon: TicketCheck, active: false }, { label: 'Profile', icon: UserRound, active: false }].map(({ label, icon: Icon, active }) => <a key={label} href={label === 'Home' ? '#home' : label === 'Search' ? '#search' : '#home'} aria-current={active ? 'page' : undefined} className={`flex min-w-[62px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold transition hover:bg-slate-50 ${active ? 'text-[#11a66a]' : 'text-slate-400 hover:text-slate-700'}`}><Icon size={19} strokeWidth={active ? 2.5 : 2} /><span>{label}</span></a>)}
+          {[{ label: 'Home', icon: Home, active: true }, { label: 'Search', icon: Search, active: false }, { label: 'Bookings', icon: TicketCheck, active: false }, { label: 'Profile', icon: UserRound, active: false }].map(({ label, icon: Icon, active }) => (
+            <a 
+              key={label} 
+              href={
+                label === 'Home' ? '/' : 
+                label === 'Search' ? '/#search' : 
+                label === 'Bookings' ? '/bookings' : 
+                '#home'
+              } 
+              aria-current={active ? 'page' : undefined} 
+              className={`flex min-w-[62px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold transition hover:bg-slate-50 ${active ? 'text-[#11a66a]' : 'text-slate-400 hover:text-slate-700'}`}
+            >
+              <Icon size={19} strokeWidth={active ? 2.5 : 2} />
+              <span>{label}</span>
+            </a>
+          ))}
         </div>
       </nav>
     </main>
