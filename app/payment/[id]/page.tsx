@@ -2,22 +2,45 @@
 
 import { useState, use } from "react";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase"; // Ye line zaroori hai
 import { ArrowLeft, CheckCircle2, ShieldCheck, CreditCard, Wallet, Building2 } from "lucide-react";
 
 export default function PaymentPage({ params }: { params: Promise<{ id: string }> }) {
-  // Yahan humne params ko 'use' hook se unwrap kiya hai
   const resolvedParams = use(params);
   const parkingId = resolvedParams.id;
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [bookingCode, setBookingCode] = useState(""); // Naya ID save karne ke liye
 
-  const handlePayment = () => {
+  const handlePayment = async () => {
     setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      setIsSuccess(true);
-    }, 2000); 
+    
+    // 1.5 second ka fake loading delay
+    setTimeout(async () => {
+      try {
+        // Naya random booking code generate kar rahe hain
+        const randomCode = `PR-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        
+        // Database me booking save kar rahe hain
+        const { error } = await supabase.from("bookings").insert({
+          booking_code: randomCode,
+          parking_id: parkingId,
+          duration_hours: 2, // Filhal mock 2 hours
+          total_price: 110,  // Filhal mock 110
+        });
+
+        if (error) throw error;
+
+        setBookingCode(randomCode);
+        setIsSuccess(true);
+      } catch (error) {
+        console.error("Booking Error:", error);
+        alert("Something went wrong! Please check console.");
+      } finally {
+        setIsProcessing(false);
+      }
+    }, 1500); 
   };
 
   if (isSuccess) {
@@ -30,8 +53,9 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
         <p className="mt-2 text-sm text-slate-500">Your parking spot is reserved.</p>
         
         <div className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-lg">
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=PR-8K2M4Q" alt="QR Code" className="mx-auto" />
-          <p className="mt-4 text-sm font-bold tracking-widest text-slate-800">PR-8K2M4Q</p>
+          {/* Ab QR me naya code jayega */}
+          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${bookingCode}`} alt="QR Code" className="mx-auto" />
+          <p className="mt-4 text-sm font-bold tracking-widest text-slate-800">{bookingCode}</p>
         </div>
 
         <Link href="/" className="mt-8 rounded-xl bg-[#0B1220] px-8 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-slate-800">
@@ -44,7 +68,6 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   return (
     <main className="min-h-screen bg-[#F8FAFC] pb-28">
       <header className="sticky top-0 z-20 flex h-[70px] items-center border-b border-slate-100 bg-white/90 px-5 backdrop-blur-xl">
-        {/* YAHAN FIX KIYA HAI: await params ki jagah parkingId use kiya hai */}
         <Link href={`/booking/${parkingId}`} className="mr-4 grid size-10 place-items-center rounded-full hover:bg-slate-100">
           <ArrowLeft size={20} />
         </Link>
