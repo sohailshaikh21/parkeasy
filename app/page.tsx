@@ -46,7 +46,12 @@ export default function Page() {
   useEffect(() => {
     async function fetchParkings() {
       try {
-        const { data, error } = await supabase.from('parkings').select('*')
+        // YAHAN FILTER LAGA HAI: Sirf 'approved' parkings aayengi
+        const { data, error } = await supabase
+          .from('parkings')
+          .select('*')
+          .eq('status', 'approved')
+          
         if (error) throw error
         if (data) {
           const formattedData: ParkingSpot[] = data.map((dbSpot) => ({
@@ -93,14 +98,20 @@ export default function Page() {
             <span className="grid size-9 place-items-center rounded-[13px] bg-[#16C784] text-white shadow-[0_5px_12px_rgba(22,199,132,.22)]"><CarFront size={20} strokeWidth={2.5} /></span>
             <span className="text-[19px] font-extrabold tracking-[-0.8px]">Park<span className="text-[#16C784]">Rent</span></span>
           </a>
-          <div className="flex items-center gap-3">
-            <button aria-label="Notifications" className="relative grid size-10 place-items-center rounded-full text-slate-500 transition hover:bg-slate-50 hover:text-[#0B1220]"><Bell size={19} /><span className="absolute right-[8px] top-[7px] size-2 rounded-full border-2 border-white bg-[#16C784]" /></button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button aria-label="Notifications" className="relative hidden sm:grid size-10 place-items-center rounded-full text-slate-500 transition hover:bg-slate-50 hover:text-[#0B1220]"><Bell size={19} /><span className="absolute right-[8px] top-[7px] size-2 rounded-full border-2 border-white bg-[#16C784]" /></button>
             
-            {/* YAHAN LOGIN BUTTON LAGA HAI */}
-            <Link href="/login" className="grid h-9 px-4 place-items-center rounded-full bg-[#e7f5ef] text-[12px] font-bold text-[#178c60] ring-2 ring-white hover:bg-[#16C784] hover:text-white transition">
-              Login
+            <Link href="/host/dashboard" className="hidden sm:flex h-9 px-4 items-center justify-center rounded-full bg-slate-100 text-[12px] font-bold text-[#0B1220] hover:bg-slate-200 transition">
+              Dashboard
             </Link>
 
+            <Link href="/host/list" className="flex h-9 px-3 sm:px-4 items-center justify-center rounded-full bg-[#0B1220] text-[11px] sm:text-[12px] font-bold text-white shadow-sm hover:bg-slate-800 transition">
+              List Your Space
+            </Link>
+
+            <Link href="/login" className="grid h-9 px-4 place-items-center rounded-full bg-[#e7f5ef] text-[11px] sm:text-[12px] font-bold text-[#178c60] ring-2 ring-white hover:bg-[#16C784] hover:text-white transition">
+              Login
+            </Link>
           </div>
         </div>
       </header>
