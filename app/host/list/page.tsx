@@ -5,24 +5,34 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { ArrowLeft, UploadCloud, MapPin, IndianRupee, CarFront } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 
 export default function HostListPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   
-  // Form ki state
   const [name, setName] = useState("");
   const [areaLabel, setAreaLabel] = useState("");
   const [price, setPrice] = useState("");
   const [slots, setSlots] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
+  
+  // Image State
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setImageFile(file);
+      setPreviewUrl(URL.createObjectURL(file)); // Preview ke liye
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      // 1. Current user nikaalo
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         alert("Please login first!");
@@ -30,21 +40,42 @@ export default function HostListPage() {
         return;
       }
 
+      let finalImageUrl = "https://images.unsplash.com/photo-1590674899484-d5640e854abe"; // Default
+
+      // 1. Agar user ne photo select ki hai, toh use Supabase Storage me upload karo
+      if (imageFile) {
+        const fileExt = imageFile.name.split('.').pop();
+        const fileName = `${Math.random()}.${fileExt}`;
+        
+        const { error: uploadError } = await supabase.storage
+          .from("parking-images")
+          .upload(fileName, imageFile);
+
+        if (uploadError) throw uploadError;
+
+        // Photo ka public URL nikaalo
+        const { data: { publicUrl } } = supabase.storage
+          .from("parking-images")
+          .getPublicUrl(fileName);
+          
+        finalImageUrl = publicUrl;
+      }
+
       // 2. Database me parking save karo
       const { error } = await supabase.from("parkings").insert({
         name: name,
         area_label: areaLabel,
-        price_per_hour_paise: parseInt(price) * 100, // Rupees to Paise
+        price_per_hour_paise: parseInt(price) * 100,
         available_slots: parseInt(slots),
-        cover_image_url: imageUrl || "https://images.unsplash.com/photo-1590674899484-d5640e854abe",
+        cover_image_url: finalImageUrl, // Yahan naya URL jayega
         host_id: user.id,
-        rating: 5.0 // Default rating for new parking
+        rating: 5.0 
       });
 
       if (error) throw error;
 
-      alert("Parking listed successfully!");
-      router.push("/"); // Home page par wapas bhejo
+      alert("Parking listed successfully! Waiting for Admin approval.");
+      router.push("/host/dashboard");
       
     } catch (error: any) {
       console.error(error);
@@ -66,20 +97,34 @@ export default function HostListPage() {
       <div className="mx-auto max-w-[600px] px-5 pt-6">
         <form onSubmit={handleSubmit} className="space-y-5">
           
-          {/* Image Upload (URL Input for now) */}
-          <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-6 text-center">
-            <div className="mx-auto grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500">
-              <UploadCloud size={24} />
-            </div>
-            <p className="mt-3 text-sm font-semibold text-slate-700">Add Photo URL</p>
-            <p className="text-xs text-slate-400 mb-3">Paste a link from Unsplash or Google</p>
-            <input 
-              type="url" 
-              placeholder="https://..." 
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#16C784]"
-            />
+          {/* Image Upload Section */}
+          <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-6 text-center hover:border-[#16C784] transition relative">
+            {previewUrl ? (
+              <div className="relative h-40 w-full overflow-hidden rounded-xl">
+                <Image src={previewUrl} alt="Preview" fill className="object-cover" />
+                <button 
+                  type="button" 
+                  onClick={() => { setImageFile(null); setPreviewUrl(null); }}
+                  className="absolute top-2 right-2 bg-red-500 text-white text-xs px-2 py-1 rounded"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="mx-auto grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500">
+                  <UploadCloud size={24} />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-slate-700">Upload Parking Photo</p>
+                <p className="text-xs text-slate-400 mb-3">Click here to select image from your device</p>
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </>
+            )}
           </div>
 
           <div>
@@ -120,7 +165,7 @@ export default function HostListPage() {
             disabled={loading}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#16C784] py-4 text-sm font-bold text-[#062b1d] shadow-lg transition hover:bg-[#0fbb78] disabled:opacity-70"
           >
-            {loading ? "Publishing..." : "Publish Parking"}
+            {loading ? "Uploading & Publishing..." : "Publish Parking"}
           </button>
         </form>
       </div>

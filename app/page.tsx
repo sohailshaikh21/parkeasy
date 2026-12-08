@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import MapComponent from '@/components/MapComponent' // <-- Map Import kiya
 import {
   ArrowRight, Bell, CalendarDays, CarFront, Check, ChevronDown, Clock3,
   Compass, Heart, Home, MapPin, Navigation, Search, ShieldCheck, Star,
@@ -46,7 +47,6 @@ export default function Page() {
   useEffect(() => {
     async function fetchParkings() {
       try {
-        // YAHAN FILTER LAGA HAI: Sirf 'approved' parkings aayengi
         const { data, error } = await supabase
           .from('parkings')
           .select('*')
@@ -167,6 +167,13 @@ export default function Page() {
         </section>
 
         <section id="search" className="pb-10 pt-9 sm:pt-12">
+          
+          {/* MAP YAHAN ADD KIYA HAI */}
+          <div className="mb-8">
+            <h2 className="text-[24px] font-extrabold tracking-[-.8px] mb-4">Explore on Map</h2>
+            <MapComponent spots={spots} />
+          </div>
+
           <div className="mb-5 flex items-end justify-between gap-4">
             <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[1.6px] text-[#15a86c]">Handpicked for you</p><h2 className="text-[24px] font-extrabold tracking-[-.8px] sm:text-[28px]">Popular nearby</h2><p className="mt-1 text-[12px] text-slate-400">The best spots around San Francisco</p></div>
             <button className="mb-1 flex shrink-0 items-center gap-1 text-[12px] font-bold text-[#128855] transition hover:gap-2">View all <ArrowRight size={14} /></button>
