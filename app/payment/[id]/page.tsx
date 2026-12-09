@@ -3,7 +3,14 @@
 import { useState, use } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { ArrowLeft, CheckCircle2, ShieldCheck, CreditCard, Wallet, Building2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
+
+// TypeScript ke liye Razorpay window object
+declare global {
+  interface Window {
+    Razorpay: any;
+  }
+}
 
 export default function PaymentPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -12,37 +19,77 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [bookingCode, setBookingCode] = useState("");
+  const amount = 110; // Total Amount
 
   const handlePayment = async () => {
     setIsProcessing(true);
-    
-    setTimeout(async () => {
-      try {
-        // Current logged-in user nikaalo
-        const { data: { user } } = await supabase.auth.getUser();
 
-        const randomCode = `PR-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    try {
+      // 1. Backend se order ID generate karwao
+      const res = await fetch("/api/razorpay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount }),
+      });
+      const order = await res.json();
+
+      if (!order.id) throw new Error("Order creation failed");
+
+      // 2. Razorpay Popup Options
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: order.amount,
+        currency: order.currency,
+        name: "ParkRent",
+        description: "Parking Booking Payment",
+        order_id: order.id,
         
-        // Database me booking save karo (User ID ke saath)
-        const { error } = await supabase.from("bookings").insert({
-          booking_code: randomCode,
-          parking_id: parkingId,
-          duration_hours: 2, 
-          total_price: 110,  
-          user_id: user?.id // <-- Yahan user ki ID save ho rahi hai
-        });
+        // 3. Jab payment success ho jaye tab ye function chalega
+        handler: async function (response: any) {
+          const { data: { user } } = await supabase.auth.getUser();
+          const randomCode = `PR-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
-        if (error) throw error;
+          // Database me booking save karo
+          const { error } = await supabase.from("bookings").insert({
+            booking_code: randomCode,
+            parking_id: parkingId,
+            duration_hours: 2,
+            total_price: amount,
+            user_id: user?.id,
+          });
 
-        setBookingCode(randomCode);
-        setIsSuccess(true);
-      } catch (error) {
-        console.error("Booking Error:", error);
-        alert("Something went wrong! Please login and try again.");
-      } finally {
+          if (!error) {
+            setBookingCode(randomCode);
+            setIsSuccess(true);
+          } else {
+            alert("Error saving booking to database.");
+          }
+          setIsProcessing(false);
+        },
+        prefill: {
+          name: "Test User",
+          email: "test@example.com",
+        },
+        theme: {
+          color: "#16C784",
+        },
+      };
+
+      // Popup open karo
+      const rzp = new window.Razorpay(options);
+      
+      rzp.on('payment.failed', function (response: any) {
+        alert("Payment Failed! Reason: " + response.error.description);
         setIsProcessing(false);
-      }
-    }, 1500); 
+      });
+      
+      rzp.open();
+
+    } catch (error) {
+      console.error(error);
+      alert("Something went wrong initializing payment.");
+      setIsProcessing(false);
+    }
   };
 
   if (isSuccess) {
@@ -78,44 +125,21 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
       <div className="mx-auto max-w-[600px] px-5 pt-8">
         <div className="text-center">
           <p className="text-sm font-semibold text-slate-500">Amount to Pay</p>
-          <h2 className="mt-1 text-4xl font-extrabold text-[#0B1220]">₹110</h2>
+          <h2 className="mt-1 text-4xl font-extrabold text-[#0B1220]">₹{amount}</h2>
         </div>
 
         <div className="mt-8 space-y-3">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Choose Payment Method</h3>
+          <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Payment Method</h3>
           
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border-2 border-[#16C784] bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between rounded-xl border-2 border-[#16C784] bg-white p-4 shadow-sm">
             <div className="flex items-center gap-3">
               <Wallet className="text-[#16C784]" />
               <div>
-                <p className="text-sm font-bold">UPI</p>
-                <p className="text-xs text-slate-500">GPay, PhonePe, Paytm</p>
+                <p className="text-sm font-bold">UPI / Cards / NetBanking</p>
+                <p className="text-xs text-slate-500">Pay securely via Razorpay</p>
               </div>
             </div>
-            <input type="radio" name="payment" defaultChecked className="size-4 accent-[#16C784]" />
-          </label>
-
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[#16C784]">
-            <div className="flex items-center gap-3">
-              <CreditCard className="text-slate-400" />
-              <div>
-                <p className="text-sm font-bold">Credit / Debit Card</p>
-                <p className="text-xs text-slate-500">Visa, Mastercard, RuPay</p>
-              </div>
-            </div>
-            <input type="radio" name="payment" className="size-4 accent-[#16C784]" />
-          </label>
-
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[#16C784]">
-            <div className="flex items-center gap-3">
-              <Building2 className="text-slate-400" />
-              <div>
-                <p className="text-sm font-bold">Net Banking</p>
-                <p className="text-xs text-slate-500">All major banks supported</p>
-              </div>
-            </div>
-            <input type="radio" name="payment" className="size-4 accent-[#16C784]" />
-          </label>
+          </div>
         </div>
 
         <div className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-500">
@@ -133,7 +157,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             {isProcessing ? (
               <><span className="size-5 animate-spin rounded-full border-2 border-[#062b1d]/30 border-t-[#062b1d]"></span> Processing...</>
             ) : (
-              "Pay ₹110"
+              `Pay ₹${amount}`
             )}
           </button>
         </div>
