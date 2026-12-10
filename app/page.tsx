@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import MapComponent from '@/components/MapComponent' // <-- Map Import kiya
+import MapComponent from '@/components/MapComponent'
 import {
   ArrowRight, Bell, CalendarDays, CarFront, Check, ChevronDown, Clock3,
   Compass, Heart, Home, MapPin, Navigation, Search, ShieldCheck, Star,
@@ -23,6 +23,8 @@ type ParkingSpot = {
   image: string
   tag: string
   tone: string
+  latitude: number
+  longitude: number
 }
 
 const trustItems = [
@@ -65,7 +67,9 @@ export default function Page() {
             slots: dbSpot.available_slots,
             image: dbSpot.cover_image_url,
             tag: 'Verified', 
-            tone: 'mint'
+            tone: 'mint',
+            latitude: dbSpot.latitude,
+            longitude: dbSpot.longitude
           }))
           setSpots(formattedData)
         }
@@ -168,7 +172,6 @@ export default function Page() {
 
         <section id="search" className="pb-10 pt-9 sm:pt-12">
           
-          {/* MAP YAHAN ADD KIYA HAI */}
           <div className="mb-8">
             <h2 className="text-[24px] font-extrabold tracking-[-.8px] mb-4">Explore on Map</h2>
             <MapComponent spots={spots} />
@@ -207,7 +210,7 @@ export default function Page() {
                 label === 'Home' ? '/' : 
                 label === 'Search' ? '/#search' : 
                 label === 'Bookings' ? '/bookings' : 
-                '#home'
+                '/profile' // <-- Yahan Profile ka link set kiya hai
               } 
               aria-current={active ? 'page' : undefined} 
               className={`flex min-w-[62px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold transition hover:bg-slate-50 ${active ? 'text-[#11a66a]' : 'text-slate-400 hover:text-slate-700'}`}

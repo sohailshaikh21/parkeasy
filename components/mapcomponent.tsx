@@ -9,19 +9,19 @@ export default function MapComponent({ spots }: { spots: any[] }) {
     <div className="h-[300px] w-full overflow-hidden rounded-2xl shadow-sm border border-slate-200">
       <Map
         initialViewState={{
-          longitude: 77.5946, // Bangalore default location
+          longitude: 77.5946,
           latitude: 12.9716,
           zoom: 11,
         }}
         mapStyle="mapbox://styles/mapbox/streets-v11"
         mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
       >
-        {spots.map((spot, index) => (
+        {spots.map((spot) => (
           <Marker 
             key={spot.id} 
-            // Har pin ko thoda alag dikhane ke liye temporary math lagaya hai
-            longitude={77.5946 + (index * 0.02 - 0.04)} 
-            latitude={12.9716 + (index * 0.02 - 0.04)}
+            // Ab hum database wali real location use kar rahe hain, agar nahi hai toh default
+            longitude={spot.longitude || 77.5946} 
+            latitude={spot.latitude || 12.9716}
             anchor="bottom"
           >
             <div className="flex flex-col items-center cursor-pointer group">

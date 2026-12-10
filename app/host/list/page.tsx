@@ -6,25 +6,32 @@ import { supabase } from "@/lib/supabase";
 import { ArrowLeft, UploadCloud, MapPin, IndianRupee, CarFront } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import Map, { Marker } from "react-map-gl/mapbox"; // Map import kiya
+import "mapbox-gl/dist/mapbox-gl.css";
 
 export default function HostListPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  
+
   const [name, setName] = useState("");
   const [areaLabel, setAreaLabel] = useState("");
   const [price, setPrice] = useState("");
   const [slots, setSlots] = useState("");
   
-  // Image State
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  // Naya State Location ke liye (Default Bangalore)
+  const [locationPin, setLocationPin] = useState({
+    lat: 12.9716,
+    lng: 77.5946
+  });
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setImageFile(file);
-      setPreviewUrl(URL.createObjectURL(file)); // Preview ke liye
+      setPreviewUrl(URL.createObjectURL(file));
     }
   };
 
@@ -40,9 +47,8 @@ export default function HostListPage() {
         return;
       }
 
-      let finalImageUrl = "https://images.unsplash.com/photo-1590674899484-d5640e854abe"; // Default
+      let finalImageUrl = "https://images.unsplash.com/photo-1590674899484-d5640e854abe";
 
-      // 1. Agar user ne photo select ki hai, toh use Supabase Storage me upload karo
       if (imageFile) {
         const fileExt = imageFile.name.split('.').pop();
         const fileName = `${Math.random()}.${fileExt}`;
@@ -53,7 +59,6 @@ export default function HostListPage() {
 
         if (uploadError) throw uploadError;
 
-        // Photo ka public URL nikaalo
         const { data: { publicUrl } } = supabase.storage
           .from("parking-images")
           .getPublicUrl(fileName);
@@ -61,15 +66,17 @@ export default function HostListPage() {
         finalImageUrl = publicUrl;
       }
 
-      // 2. Database me parking save karo
+      // Database me Location save kar rahe hain
       const { error } = await supabase.from("parkings").insert({
         name: name,
         area_label: areaLabel,
         price_per_hour_paise: parseInt(price) * 100,
         available_slots: parseInt(slots),
-        cover_image_url: finalImageUrl, // Yahan naya URL jayega
+        cover_image_url: finalImageUrl,
         host_id: user.id,
-        rating: 5.0 
+        rating: 5.0,
+        latitude: locationPin.lat,  // <-- Yahan lat save ho raha hai
+        longitude: locationPin.lng  // <-- Yahan lng save ho raha hai
       });
 
       if (error) throw error;
@@ -97,7 +104,6 @@ export default function HostListPage() {
       <div className="mx-auto max-w-[600px] px-5 pt-6">
         <form onSubmit={handleSubmit} className="space-y-5">
           
-          {/* Image Upload Section */}
           <div className="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-6 text-center hover:border-[#16C784] transition relative">
             {previewUrl ? (
               <div className="relative h-40 w-full overflow-hidden rounded-xl">
@@ -141,6 +147,29 @@ export default function HostListPage() {
               <MapPin size={18} className="text-slate-400" />
               <input required value={areaLabel} onChange={(e) => setAreaLabel(e.target.value)} type="text" placeholder="e.g. Indiranagar, Bengaluru" className="w-full bg-transparent text-sm outline-none" />
             </div>
+          </div>
+
+          {/* NAYA: Map Picker Section */}
+          <div>
+            <label className="mb-1 block text-xs font-bold text-slate-500">Pin Exact Location (Map par click karein)</label>
+            <div className="h-[200px] w-full overflow-hidden rounded-xl border border-slate-200">
+              <Map
+                initialViewState={{
+                  longitude: locationPin.lng,
+                  latitude: locationPin.lat,
+                  zoom: 12,
+                }}
+                mapStyle="mapbox://styles/mapbox/streets-v11"
+                mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
+                onClick={(e) => setLocationPin({ lat: e.lngLat.lat, lng: e.lngLat.lng })}
+                cursor="crosshair"
+              >
+                <Marker longitude={locationPin.lng} latitude={locationPin.lat} anchor="bottom">
+                  <MapPin size={32} className="text-red-500 fill-red-100 drop-shadow-lg" />
+                </Marker>
+              </Map>
+            </div>
+            <p className="text-[10px] text-slate-400 mt-1">Lat: {locationPin.lat.toFixed(4)}, Lng: {locationPin.lng.toFixed(4)}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

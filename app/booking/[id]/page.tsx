@@ -1,46 +1,63 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link"; // <-- Ye import add kiya hai
+import { useEffect, useState, use } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { ArrowLeft, MapPin, CalendarDays, Clock3, CarFront, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Clock3, CarFront, CheckCircle2, ShieldCheck, Plus } from "lucide-react";
 
 export default function BookingPage({ params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = use(params);
+  const parkingId = resolvedParams.id;
+
   const [parking, setParking] = useState<any>(null);
+  const [vehicles, setVehicles] = useState<any[]>([]);
+  const [selectedVehicle, setSelectedVehicle] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [duration, setDuration] = useState(2); // Default 2 hours
-
-  // URL se ID nikalna
-  const [parkingId, setParkingId] = useState<string | null>(null);
+  const [duration, setDuration] = useState(2);
+  
+  // Time state (Default aaj se 1 ghanta baad ka time set kiya hai)
+  const [startTime, setStartTime] = useState(() => {
+    const now = new Date();
+    now.setHours(now.getHours() + 1); 
+    return now.toISOString().slice(0, 16);
+  });
 
   useEffect(() => {
-    async function getParams() {
-      const resolvedParams = await params;
-      setParkingId(resolvedParams.id);
-    }
-    getParams();
-  }, [params]);
-
-  // Data fetch karna
-  useEffect(() => {
-    if (!parkingId) return;
-    async function fetchParking() {
+    async function fetchData() {
       try {
-        const { data, error } = await supabase
+        // 1. Parking details fetch karo
+        const { data: parkingData, error: parkingError } = await supabase
           .from("parkings")
           .select("*")
           .eq("id", parkingId)
           .single();
+          
+        if (parkingError) throw parkingError;
+        setParking(parkingData);
 
-        if (error) throw error;
-        setParking(data);
+        // 2. User ki saved vehicles fetch karo
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const { data: vehiclesData } = await supabase
+            .from("vehicles")
+            .select("*")
+            .eq("user_id", user.id);
+            
+          setVehicles(vehiclesData || []);
+          if (vehiclesData && vehiclesData.length > 0) {
+            setSelectedVehicle(vehiclesData[0].id); // Default pehli gaadi select karo
+          }
+        }
       } catch (error) {
-        console.error("Error fetching:", error);
+        console.error("Error fetching data:", error);
       } finally {
         setLoading(false);
       }
     }
-    fetchParking();
+    
+    if (parkingId) {
+      fetchData();
+    }
   }, [parkingId]);
 
   if (loading || !parking) {
@@ -51,15 +68,14 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
     );
   }
 
+  // ASLI PRICE CALCULATION (Database wale rate ke hisaab se)
   const pricePerHour = parking.price_per_hour_paise / 100;
   const basePrice = pricePerHour * duration;
-  const platformFee = 10; // Mock platform fee
+  const platformFee = 10;
   const totalPrice = basePrice + platformFee;
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] pb-28 text-[#0B1220]">
-      
-      {/* Header */}
       <header className="sticky top-0 z-20 border-b border-slate-100 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[70px] max-w-[800px] items-center px-5">
           <Link href={`/detail/${parking.id}`} className="mr-4 grid size-10 place-items-center rounded-full hover:bg-slate-100">
@@ -74,7 +90,6 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
         {/* Selected Parking Summary */}
         <div className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
           <div className="h-16 w-16 overflow-hidden rounded-xl bg-slate-200">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={parking.cover_image_url} alt={parking.name} className="h-full w-full object-cover" />
           </div>
           <div>
@@ -91,15 +106,16 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><CalendarDays size={14} /> Arriving</p>
-              <input type="datetime-local" defaultValue="2026-12-07T10:00" className="mt-2 w-full bg-transparent text-sm font-bold outline-none" />
+              <input 
+                type="datetime-local" 
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="mt-2 w-full bg-transparent text-sm font-bold outline-none cursor-pointer" 
+              />
             </div>
             <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Clock3 size={14} /> Duration</p>
-              <select 
-                value={duration} 
-                onChange={(e) => setDuration(Number(e.target.value))}
-                className="mt-2 w-full bg-transparent text-sm font-bold outline-none cursor-pointer"
-              >
+              <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} className="mt-2 w-full bg-transparent text-sm font-bold outline-none cursor-pointer">
                 <option value={1}>1 hour</option>
                 <option value={2}>2 hours</option>
                 <option value={4}>4 hours</option>
@@ -109,20 +125,35 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
           </div>
         </div>
 
-        {/* Vehicle Selection (Mock) */}
+        {/* Vehicle Selection */}
         <div className="mt-6">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Vehicle</h3>
-          <div className="mt-3 flex items-center justify-between rounded-xl border-2 border-[#16C784] bg-[#f0fdf4] p-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div className="grid size-10 place-items-center rounded-full bg-[#16C784]/20 text-[#0b754b]">
-                <CarFront size={20} />
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">Select Vehicle</h3>
+            <Link href="/profile" className="text-xs font-bold text-[#16C784] hover:underline flex items-center gap-1"><Plus size={14} /> Add New</Link>
+          </div>
+          
+          <div className="mt-3 space-y-3">
+            {vehicles.length === 0 ? (
+              <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-center">
+                <p className="text-sm font-bold text-red-600">No vehicles found!</p>
+                <Link href="/profile" className="mt-2 inline-block rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white">Add Vehicle Now</Link>
               </div>
-              <div>
-                <p className="text-sm font-bold">KA 03 MN 4821</p>
-                <p className="text-xs text-slate-500">Honda City (White)</p>
-              </div>
-            </div>
-            <CheckCircle2 size={20} className="text-[#16C784]" />
+            ) : (
+              vehicles.map((v) => (
+                <label key={v.id} className={`flex cursor-pointer items-center justify-between rounded-xl border-2 p-4 shadow-sm transition ${selectedVehicle === v.id ? 'border-[#16C784] bg-[#f0fdf4]' : 'border-slate-100 bg-white hover:border-[#16C784]/50'}`}>
+                  <div className="flex items-center gap-3">
+                    <div className={`grid size-10 place-items-center rounded-full ${selectedVehicle === v.id ? 'bg-[#16C784]/20 text-[#0b754b]' : 'bg-slate-100 text-slate-500'}`}>
+                      <CarFront size={20} />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold uppercase">{v.plate_number}</p>
+                      <p className="text-xs text-slate-500 capitalize">{v.vehicle_type}</p>
+                    </div>
+                  </div>
+                  <input type="radio" name="vehicle" value={v.id} checked={selectedVehicle === v.id} onChange={() => setSelectedVehicle(v.id)} className="size-4 accent-[#16C784]" />
+                </label>
+              ))
+            )}
           </div>
         </div>
 
@@ -159,11 +190,13 @@ export default function BookingPage({ params }: { params: Promise<{ id: string }
             <p className="text-[10px] text-slate-500 font-semibold uppercase">Total incl. taxes</p>
           </div>
           
-          {/* Yahan humne Link laga diya hai payment page ke liye */}
-          <Link href={`/payment/${parking.id}`} className="flex items-center gap-2 rounded-xl bg-[#16C784] px-8 py-3.5 text-sm font-bold text-[#062b1d] shadow-lg transition hover:bg-[#0fbb78]">
+          {/* URL me Amount aur StartTime pass kar rahe hain */}
+          <Link 
+            href={`/payment/${parking.id}?vehicle=${selectedVehicle}&duration=${duration}&amount=${totalPrice}&startTime=${startTime}`} 
+            className={`flex items-center gap-2 rounded-xl px-8 py-3.5 text-sm font-bold shadow-lg transition ${vehicles.length === 0 ? 'bg-slate-300 text-slate-500 cursor-not-allowed pointer-events-none' : 'bg-[#16C784] text-[#062b1d] hover:bg-[#0fbb78]'}`}
+          >
             Proceed to Pay
           </Link>
-          
         </div>
       </div>
     </main>

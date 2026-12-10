@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import Map, { Marker } from "react-map-gl/mapbox";
+import "mapbox-gl/dist/mapbox-gl.css";
 import { ArrowLeft, MapPin, Navigation, ShieldCheck, Star, Clock, CarFront, ArrowRight } from "lucide-react";
 
 export default function ParkingDetail({ id }: { id: string }) {
@@ -30,7 +32,6 @@ export default function ParkingDetail({ id }: { id: string }) {
     fetchParking();
   }, [id]);
 
-  // Loading state
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
@@ -39,7 +40,6 @@ export default function ParkingDetail({ id }: { id: string }) {
     );
   }
 
-  // Error state (agar ID galat ho ya data na mile)
   if (!parking) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] p-5 text-center">
@@ -55,7 +55,6 @@ export default function ParkingDetail({ id }: { id: string }) {
   return (
     <main className="min-h-screen bg-[#F8FAFC] pb-24 text-[#0B1220]">
       
-      {/* Laptop par content ko center aur limit karne ke liye naya wrapper */}
       <div className="mx-auto max-w-[1180px] md:px-8">
         
         {/* Hero Image Section */}
@@ -74,7 +73,7 @@ export default function ParkingDetail({ id }: { id: string }) {
           </Link>
         </div>
 
-        {/* Main Content (Thoda image ke upar overlap karta hua) */}
+        {/* Main Content */}
         <div className="mx-auto max-w-[800px] rounded-t-[32px] bg-[#F8FAFC] px-5 pt-8 md:-mt-10 md:relative md:z-10 md:px-8 md:pb-10 md:shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
           
           <div className="flex items-start justify-between gap-4">
@@ -123,19 +122,45 @@ export default function ParkingDetail({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* Map & Address */}
+          {/* REAL MAP SECTION */}
           <div className="mt-8">
             <h3 className="text-lg font-bold">Location</h3>
             <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-white">
-              <div className="h-[150px] w-full bg-slate-200 flex items-center justify-center relative">
-                 <MapPin size={40} className="text-slate-400" />
-                 <button className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-bold shadow-sm">
-                   <Navigation size={14} /> Get Directions
-                 </button>
+              
+              <div className="h-[250px] w-full relative">
+                <Map
+                  initialViewState={{
+                    longitude: parking.longitude || 77.5946,
+                    latitude: parking.latitude || 12.9716,
+                    zoom: 14,
+                  }}
+                  mapStyle="mapbox://styles/mapbox/streets-v11"
+                  mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
+                >
+                  <Marker 
+                    longitude={parking.longitude || 77.5946} 
+                    latitude={parking.latitude || 12.9716} 
+                    anchor="bottom"
+                  >
+                    <MapPin size={32} className="text-red-500 fill-red-100 drop-shadow-lg" />
+                  </Marker>
+                </Map>
               </div>
-              <div className="p-4">
-                <p className="text-sm font-semibold">{parking.area_label}</p>
-                <p className="mt-1 text-xs text-slate-500">Exact address will be shared after booking.</p>
+
+              <div className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold">{parking.area_label}</p>
+                  <p className="mt-1 text-xs text-slate-500">Exact address will be shared after booking.</p>
+                </div>
+                {/* Get Directions link using Lat/Lng */}
+                <a 
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${parking.latitude},${parking.longitude}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 rounded-lg bg-[#e5f9ef] px-3 py-2 text-xs font-bold text-[#11a66a] transition hover:bg-[#d1f4e0]"
+                >
+                  <Navigation size={14} /> Directions
+                </a>
               </div>
             </div>
           </div>
@@ -143,7 +168,7 @@ export default function ParkingDetail({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* Sticky Bottom CTA (Book this spot with Link) */}
+      {/* Sticky Bottom CTA */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-100 bg-white/95 p-4 backdrop-blur-xl pb-[max(env(safe-area-inset-bottom),16px)]">
         <div className="mx-auto flex max-w-[800px] items-center justify-between">
           <div>
