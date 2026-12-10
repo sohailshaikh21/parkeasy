@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import MapComponent from '@/components/MapComponent'
+import MapView from '@/components/MapView'
 import {
   ArrowRight, Bell, CalendarDays, CarFront, Check, ChevronDown, Clock3,
   Compass, Heart, Home, MapPin, Navigation, Search, ShieldCheck, Star,
@@ -174,7 +174,7 @@ export default function Page() {
           
           <div className="mb-8">
             <h2 className="text-[24px] font-extrabold tracking-[-.8px] mb-4">Explore on Map</h2>
-            <MapComponent spots={spots} />
+            <MapView spots={spots} />
           </div>
 
           <div className="mb-5 flex items-end justify-between gap-4">

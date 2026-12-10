@@ -4,7 +4,7 @@ import Map, { Marker } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { MapPin } from "lucide-react";
 
-export default function MapComponent({ spots }: { spots: any[] }) {
+export default function MapView({ spots }: { spots: any[] }) {
   return (
     <div className="h-[300px] w-full overflow-hidden rounded-2xl shadow-sm border border-slate-200">
       <Map
