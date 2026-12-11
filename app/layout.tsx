@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner"; // <-- Toaster Import kiya
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,9 +28,10 @@ export default function RootLayout({
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         {children}
         
-        {/* RAZORPAY SCRIPT YAHAN ADD KIYA HAI */}
-        <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+        {/* Yahan Toaster add kiya hai */}
+        <Toaster position="top-center" richColors theme="light" />
         
+        <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
       </body>
     </html>
   );

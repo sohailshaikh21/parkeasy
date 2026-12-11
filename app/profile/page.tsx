@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { ArrowLeft, CarFront, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner"; // <-- Import kiya
 
 export default function ProfilePage() {
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  
   const [plate, setPlate] = useState("");
   const [type, setType] = useState("car");
   const [isAdding, setIsAdding] = useState(false);
@@ -47,8 +47,9 @@ export default function ProfilePage() {
     if (!error) {
       setPlate("");
       fetchVehicles();
+      toast.success("Vehicle added successfully!"); // <-- Toast
     } else {
-      alert("Error adding vehicle!");
+      toast.error("Error adding vehicle!"); // <-- Toast
     }
     setIsAdding(false);
   }
@@ -57,6 +58,7 @@ export default function ProfilePage() {
     if (!confirm("Are you sure you want to delete this vehicle?")) return;
     await supabase.from("vehicles").delete().eq("id", id);
     fetchVehicles();
+    toast.success("Vehicle deleted."); // <-- Toast
   }
 
   if (loading) return <div className="p-10 text-center">Loading...</div>;
@@ -73,8 +75,6 @@ export default function ProfilePage() {
       </header>
 
       <div className="mx-auto max-w-[800px] px-5 pt-6">
-        
-        {/* Add Vehicle Form */}
         <form onSubmit={handleAddVehicle} className="rounded-2xl bg-white p-5 shadow-sm border border-slate-100">
           <h2 className="text-lg font-bold mb-4">Add New Vehicle</h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -96,7 +96,6 @@ export default function ProfilePage() {
           </button>
         </form>
 
-        {/* Vehicles List */}
         <div className="mt-8 space-y-3">
           {vehicles.length === 0 ? (
             <p className="text-center text-sm text-slate-500">No vehicles added yet.</p>

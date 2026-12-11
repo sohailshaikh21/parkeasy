@@ -4,12 +4,18 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { ArrowLeft, MapPin, CalendarDays, Ticket, Clock, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { ArrowLeft, MapPin, CalendarDays, Ticket, Clock, CheckCircle2, XCircle, Loader2, Star, X } from "lucide-react";
+import { toast } from "sonner"; // <-- Import kiya
 
 export default function MyBookingsPage() {
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  
+  const [reviewBooking, setReviewBooking] = useState<any>(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     fetchBookings();
@@ -25,10 +31,7 @@ export default function MyBookingsPage() {
 
       const { data, error } = await supabase
         .from("bookings")
-        .select(`
-          *,
-          parkings (name, area_label, cover_image_url)
-        `)
+        .select(`*, parkings (name, area_label, cover_image_url), reviews (id)`)
         .eq('user_id', user.id)
         .order('created_at', { ascending: false });
 
@@ -42,33 +45,51 @@ export default function MyBookingsPage() {
   }
 
   async function handleCancel(bookingId: string, parkingId: string) {
-    if (!confirm("Are you sure you want to cancel this booking? Refund will be initiated.")) return;
-    
+    if (!confirm("Are you sure you want to cancel this booking?")) return;
     setCancellingId(bookingId);
 
     try {
-      // 1. Booking status ko 'cancelled' karo
-      const { error: bookingError } = await supabase
-        .from("bookings")
-        .update({ status: 'cancelled' })
-        .eq("id", bookingId);
-
-      if (bookingError) throw bookingError;
-
-      // 2. Parking ki available slots wapas +1 karo
+      await supabase.from("bookings").update({ status: 'cancelled' }).eq("id", bookingId);
       const { data: pData } = await supabase.from("parkings").select("available_slots").eq("id", parkingId).single();
       if (pData) {
         await supabase.from("parkings").update({ available_slots: pData.available_slots + 1 }).eq("id", parkingId);
       }
-
-      alert("Booking cancelled successfully! Refund will be processed in 3-5 days.");
-      fetchBookings(); // List refresh karo
-
+      toast.success("Booking cancelled successfully!"); // <-- Toast
+      fetchBookings();
     } catch (error) {
       console.error(error);
-      alert("Error cancelling booking.");
+      toast.error("Error cancelling booking."); // <-- Toast
     } finally {
       setCancellingId(null);
+    }
+  }
+
+  async function submitReview() {
+    if (!reviewBooking) return;
+    setIsSubmitting(true);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      const { error } = await supabase.from("reviews").insert({
+        booking_id: reviewBooking.id,
+        parking_id: reviewBooking.parking_id,
+        user_id: user?.id,
+        rating: rating,
+        comment: comment
+      });
+
+      if (error) throw error;
+
+      toast.success("Thank you for your review!"); // <-- Toast
+      setReviewBooking(null);
+      setComment("");
+      setRating(5);
+      fetchBookings();
+    } catch (error: any) {
+      toast.error("Error submitting review: " + error.message); // <-- Toast
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -104,28 +125,20 @@ export default function MyBookingsPage() {
               <Ticket size={32} />
             </div>
             <h2 className="mt-4 text-lg font-bold text-slate-800">No bookings yet</h2>
-            <p className="mt-1 text-sm text-slate-500">You haven't booked any parking spots.</p>
-            <Link href="/" className="mt-6 inline-block rounded-xl bg-[#16C784] px-6 py-2.5 text-sm font-bold text-[#062b1d]">
-              Find Parking
-            </Link>
+            <Link href="/" className="mt-6 inline-block rounded-xl bg-[#16C784] px-6 py-2.5 text-sm font-bold text-[#062b1d]">Find Parking</Link>
           </div>
         ) : (
           <div className="space-y-4">
             {bookings.map((booking) => (
               <div key={booking.id} className="flex flex-col sm:flex-row gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
                 <div className="relative h-24 w-full sm:w-32 shrink-0 overflow-hidden rounded-xl bg-slate-200">
-                  <Image 
-                    src={booking.parkings?.cover_image_url || "https://images.unsplash.com/photo-1590674899484-d5640e854abe"} 
-                    alt={booking.parkings?.name || "Parking"} 
-                    fill 
-                    className="object-cover" 
-                  />
+                  <Image src={booking.parkings?.cover_image_url || "https://images.unsplash.com/photo-1590674899484-d5640e854abe"} alt="Parking" fill className="object-cover" />
                 </div>
                 <div className="flex flex-1 flex-col justify-between">
                   <div>
                     <div className="flex items-start justify-between">
-                      <h3 className="font-bold text-[#0B1220]">{booking.parkings?.name || "Unknown Parking"}</h3>
-                      {getStatusBadge(booking.status || 'confirmed')}
+                      <h3 className="font-bold text-[#0B1220]">{booking.parkings?.name}</h3>
+                      {getStatusBadge(booking.status)}
                     </div>
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                       <MapPin size={12} className="text-[#16C784]" /> {booking.parkings?.area_label}
@@ -140,17 +153,19 @@ export default function MyBookingsPage() {
                     <div className="text-right">
                       <span className="text-[#16C784] font-extrabold text-lg">₹{booking.total_price}</span>
                       
-                      {/* Cancel Button Logic */}
-                      {booking.status === 'confirmed' && (
-                        <button 
-                          onClick={() => handleCancel(booking.id, booking.parking_id)}
-                          disabled={cancellingId === booking.id}
-                          className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-[10px] font-bold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
-                        >
-                          {cancellingId === booking.id ? <Loader2 size={12} className="animate-spin"/> : <XCircle size={12}/>}
-                          {cancellingId === booking.id ? 'Cancelling...' : 'Cancel'}
-                        </button>
-                      )}
+                      <div className="mt-2 flex flex-col gap-2">
+                        {booking.status === 'confirmed' && (
+                          <button onClick={() => handleCancel(booking.id, booking.parking_id)} disabled={cancellingId === booking.id} className="flex w-full justify-center items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-[10px] font-bold text-red-600 hover:bg-red-100">
+                            {cancellingId === booking.id ? <Loader2 size={12} className="animate-spin"/> : <XCircle size={12}/>} Cancel
+                          </button>
+                        )}
+                        
+                        {booking.status === 'completed' && booking.reviews?.length === 0 && (
+                          <button onClick={() => setReviewBooking(booking)} className="flex w-full justify-center items-center gap-1 rounded-lg bg-yellow-50 px-3 py-1.5 text-[10px] font-bold text-yellow-700 hover:bg-yellow-100">
+                            <Star size={12} fill="currentColor"/> Leave Review
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -159,6 +174,38 @@ export default function MyBookingsPage() {
           </div>
         )}
       </div>
+
+      {reviewBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-[#0B1220]">Rate your experience</h3>
+              <button onClick={() => setReviewBooking(null)} className="text-slate-400 hover:text-slate-700"><X size={20}/></button>
+            </div>
+            <p className="text-sm text-slate-500 mb-6">{reviewBooking.parkings?.name}</p>
+            <div className="flex justify-center gap-2 mb-6">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button key={star} onClick={() => setRating(star)} className="focus:outline-none">
+                  <Star size={32} className={star <= rating ? "text-yellow-400 fill-yellow-400" : "text-slate-300"} />
+                </button>
+              ))}
+            </div>
+            <textarea
+              placeholder="Tell us what you liked or disliked..."
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#16C784] resize-none h-24 mb-4"
+            ></textarea>
+            <button 
+              onClick={submitReview} 
+              disabled={isSubmitting}
+              className="w-full rounded-xl bg-[#16C784] py-3 text-sm font-bold text-[#062b1d] hover:bg-[#0fbb78] disabled:opacity-70"
+            >
+              {isSubmitting ? "Submitting..." : "Submit Review"}
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

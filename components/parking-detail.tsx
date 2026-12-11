@@ -6,33 +6,41 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import Map, { Marker } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { ArrowLeft, MapPin, Navigation, ShieldCheck, Star, Clock, CarFront, ArrowRight } from "lucide-react";
+import { ArrowLeft, MapPin, Navigation, ShieldCheck, Star, Clock, CarFront, ArrowRight, MessageSquare } from "lucide-react";
 
 export default function ParkingDetail({ id }: { id: string }) {
   const [parking, setParking] = useState<any>(null);
+  const [reviews, setReviews] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchParking() {
+    async function fetchData() {
       try {
-        const { data, error } = await supabase
-          .from("parkings")
-          .select("*")
-          .eq("id", id)
-          .single();
+        // 1. Fetch Parking
+        const { data: parkingData, error: parkingError } = await supabase.from("parkings").select("*").eq("id", id).single();
+        if (parkingError) throw parkingError;
+        setParking(parkingData);
 
-        if (error) throw error;
-        setParking(data);
+        // 2. Fetch Reviews
+        const { data: reviewData, error: reviewError } = await supabase
+          .from("reviews")
+          .select("*")
+          .eq("parking_id", id)
+          .order("created_at", { ascending: false });
+          
+        if (!reviewError && reviewData) {
+          setReviews(reviewData);
+        }
       } catch (error) {
-        console.error("Error fetching parking details:", error);
+        console.error("Error fetching data:", error);
       } finally {
         setLoading(false);
       }
     }
-    fetchParking();
+    fetchData();
   }, [id]);
 
-  if (loading) {
+  if (loading || !parking) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
         <div className="size-10 animate-spin rounded-full border-4 border-[#16C784] border-t-transparent"></div>
@@ -40,17 +48,12 @@ export default function ParkingDetail({ id }: { id: string }) {
     );
   }
 
-  if (!parking) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] p-5 text-center">
-        <h2 className="text-xl font-bold text-slate-800">Parking not found</h2>
-        <p className="mt-2 text-slate-500">The parking space you are looking for does not exist.</p>
-        <Link href="/" className="mt-6 rounded-xl bg-[#16C784] px-6 py-2.5 font-bold text-[#062b1d]">Go Home</Link>
-      </div>
-    );
-  }
-
   const priceInRupees = parking.price_per_hour_paise / 100;
+  
+  // Calculate average rating
+  const avgRating = reviews.length > 0 
+    ? (reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviews.length).toFixed(1)
+    : "New";
 
   return (
     <main className="min-h-screen bg-[#F8FAFC] pb-24 text-[#0B1220]">
@@ -59,15 +62,8 @@ export default function ParkingDetail({ id }: { id: string }) {
         
         {/* Hero Image Section */}
         <div className="relative h-[300px] w-full md:h-[450px] md:rounded-b-[32px] overflow-hidden shadow-sm">
-          <Image 
-            src={parking.cover_image_url || "https://images.unsplash.com/photo-1590674899484-d5640e854abe"} 
-            alt={parking.name} 
-            fill 
-            className="object-cover" 
-            priority
-          />
+          <Image src={parking.cover_image_url || "https://images.unsplash.com/photo-1590674899484-d5640e854abe"} alt={parking.name} fill className="object-cover" priority />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
-          
           <Link href="/" className="absolute left-5 top-5 grid size-10 place-items-center rounded-full bg-white/90 backdrop-blur-md shadow-sm">
             <ArrowLeft size={20} className="text-slate-800" />
           </Link>
@@ -86,12 +82,12 @@ export default function ParkingDetail({ id }: { id: string }) {
             <div className="text-right">
               <p className="text-[24px] font-extrabold text-[#16C784]">₹{priceInRupees}<span className="text-sm font-semibold text-slate-500">/hr</span></p>
               <div className="mt-1 flex items-center justify-end gap-1 text-sm font-bold text-[#a77713]">
-                <Star size={14} fill="currentColor" /> {parking.rating}
+                <Star size={14} fill="currentColor" /> {avgRating}
               </div>
             </div>
           </div>
 
-          {/* Live Availability Bar */}
+          {/* Availability Bar */}
           <div className="mt-6 flex items-center justify-between rounded-2xl border border-[#d9f4e8] bg-white p-4">
             <div className="flex items-center gap-3">
               <span className="relative flex size-3">
@@ -106,15 +102,11 @@ export default function ParkingDetail({ id }: { id: string }) {
             <ShieldCheck size={24} className="text-[#16C784]" />
           </div>
 
-          {/* Facilities */}
+          {/* Facilities (Mock) */}
           <div className="mt-8">
             <h3 className="text-lg font-bold">Facilities</h3>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {[
-                { icon: ShieldCheck, label: "CCTV" },
-                { icon: CarFront, label: "Covered" },
-                { icon: Clock, label: "24/7 Access" },
-              ].map((fac, i) => (
+              {[{ icon: ShieldCheck, label: "CCTV" }, { icon: CarFront, label: "Covered" }, { icon: Clock, label: "24/7 Access" }].map((fac, i) => (
                 <div key={i} className="flex items-center gap-2 rounded-xl border border-slate-100 bg-white p-3 text-sm font-semibold text-slate-700">
                   <fac.icon size={18} className="text-[#16C784]" /> {fac.label}
                 </div>
@@ -122,47 +114,48 @@ export default function ParkingDetail({ id }: { id: string }) {
             </div>
           </div>
 
-          {/* REAL MAP SECTION */}
+          {/* Map Section */}
           <div className="mt-8">
             <h3 className="text-lg font-bold">Location</h3>
             <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-white">
-              
-              <div className="h-[250px] w-full relative">
-                <Map
-                  initialViewState={{
-                    longitude: parking.longitude || 77.5946,
-                    latitude: parking.latitude || 12.9716,
-                    zoom: 14,
-                  }}
-                  mapStyle="mapbox://styles/mapbox/streets-v11"
-                  mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
-                >
-                  <Marker 
-                    longitude={parking.longitude || 77.5946} 
-                    latitude={parking.latitude || 12.9716} 
-                    anchor="bottom"
-                  >
+              <div className="h-[200px] w-full relative">
+                <Map initialViewState={{ longitude: parking.longitude || 77.5946, latitude: parking.latitude || 12.9716, zoom: 14 }} mapStyle="mapbox://styles/mapbox/streets-v11" mapboxAccessToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}>
+                  <Marker longitude={parking.longitude || 77.5946} latitude={parking.latitude || 12.9716} anchor="bottom">
                     <MapPin size={32} className="text-red-500 fill-red-100 drop-shadow-lg" />
                   </Marker>
                 </Map>
               </div>
-
-              <div className="p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-semibold">{parking.area_label}</p>
-                  <p className="mt-1 text-xs text-slate-500">Exact address will be shared after booking.</p>
-                </div>
-                {/* Get Directions link using Lat/Lng */}
-                <a 
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${parking.latitude},${parking.longitude}`} 
-                  target="_blank" 
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 rounded-lg bg-[#e5f9ef] px-3 py-2 text-xs font-bold text-[#11a66a] transition hover:bg-[#d1f4e0]"
-                >
-                  <Navigation size={14} /> Directions
-                </a>
-              </div>
             </div>
+          </div>
+
+          {/* REVIEWS SECTION */}
+          <div className="mt-8">
+            <h3 className="text-lg font-bold flex items-center gap-2">
+              <MessageSquare size={20} className="text-[#16C784]"/> 
+              Reviews ({reviews.length})
+            </h3>
+            
+            {reviews.length === 0 ? (
+              <div className="mt-4 rounded-2xl border border-slate-100 bg-white p-6 text-center text-sm text-slate-500">
+                No reviews yet. Be the first one to review after your booking!
+              </div>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {reviews.map((rev) => (
+                  <div key={rev.id} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="flex text-yellow-400">
+                        {[...Array(rev.rating)].map((_, i) => <Star key={i} size={14} fill="currentColor" />)}
+                      </div>
+                      <span className="text-[10px] text-slate-400">
+                        {new Date(rev.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-700">{rev.comment || "No comment provided."}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
         </div>

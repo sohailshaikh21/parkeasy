@@ -3,8 +3,11 @@
 import Map, { Marker } from "react-map-gl/mapbox";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { MapPin } from "lucide-react";
+import { useRouter } from "next/navigation"; // <-- Ye add kiya hai
 
 export default function MapView({ spots }: { spots: any[] }) {
+  const router = useRouter(); // Router initialize kiya
+
   return (
     <div className="h-[300px] w-full overflow-hidden rounded-2xl shadow-sm border border-slate-200">
       <Map
@@ -19,12 +22,15 @@ export default function MapView({ spots }: { spots: any[] }) {
         {spots.map((spot) => (
           <Marker 
             key={spot.id} 
-            // Ab hum database wali real location use kar rahe hain, agar nahi hai toh default
             longitude={spot.longitude || 77.5946} 
             latitude={spot.latitude || 12.9716}
             anchor="bottom"
           >
-            <div className="flex flex-col items-center cursor-pointer group">
+            {/* Yahan onClick event add kiya hai */}
+            <div 
+              onClick={() => router.push(`/detail/${spot.id}`)}
+              className="flex flex-col items-center cursor-pointer group"
+            >
               <div className="bg-[#16C784] text-white text-[10px] font-bold px-2 py-1 rounded-md mb-1 shadow-md group-hover:scale-110 transition">
                 ₹{spot.price}
               </div>

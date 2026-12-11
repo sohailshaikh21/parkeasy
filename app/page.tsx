@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import MapView from '@/components/MapView'
+import MapView from '@/components/MapView' 
 import {
   ArrowRight, Bell, CalendarDays, CarFront, Check, ChevronDown, Clock3,
   Compass, Heart, Home, MapPin, Navigation, Search, ShieldCheck, Star,
@@ -103,7 +103,11 @@ export default function Page() {
             <span className="text-[19px] font-extrabold tracking-[-0.8px]">Park<span className="text-[#16C784]">Rent</span></span>
           </a>
           <div className="flex items-center gap-2 sm:gap-3">
-            <button aria-label="Notifications" className="relative hidden sm:grid size-10 place-items-center rounded-full text-slate-500 transition hover:bg-slate-50 hover:text-[#0B1220]"><Bell size={19} /><span className="absolute right-[8px] top-[7px] size-2 rounded-full border-2 border-white bg-[#16C784]" /></button>
+            
+            <Link href="/notifications" aria-label="Notifications" className="relative hidden sm:grid size-10 place-items-center rounded-full text-slate-500 transition hover:bg-slate-50 hover:text-[#0B1220]">
+              <Bell size={19} />
+              <span className="absolute right-[8px] top-[7px] size-2 rounded-full border-2 border-white bg-[#16C784]" />
+            </Link>
             
             <Link href="/host/dashboard" className="hidden sm:flex h-9 px-4 items-center justify-center rounded-full bg-slate-100 text-[12px] font-bold text-[#0B1220] hover:bg-slate-200 transition">
               Dashboard
@@ -201,6 +205,17 @@ export default function Page() {
         </section>
       </div>
 
+      <footer className="border-t border-slate-100 bg-white py-6 mb-16 sm:mb-0">
+        <div className="mx-auto flex max-w-[1180px] flex-col items-center justify-center gap-4 px-5 text-center sm:flex-row sm:justify-between sm:text-left">
+          <p className="text-xs text-slate-500">© 2026 ParkRent. All rights reserved.</p>
+          <div className="flex gap-4 text-xs font-bold text-slate-500">
+            <Link href="/terms" className="hover:text-[#16C784] transition">Terms</Link>
+            <Link href="/privacy" className="hover:text-[#16C784] transition">Privacy</Link>
+            <Link href="/refund" className="hover:text-[#16C784] transition">Refund Policy</Link>
+          </div>
+        </div>
+      </footer>
+
       <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-100 bg-white/95 px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[540px] items-center justify-around">
           {[{ label: 'Home', icon: Home, active: true }, { label: 'Search', icon: Search, active: false }, { label: 'Bookings', icon: TicketCheck, active: false }, { label: 'Profile', icon: UserRound, active: false }].map(({ label, icon: Icon, active }) => (
@@ -210,7 +225,7 @@ export default function Page() {
                 label === 'Home' ? '/' : 
                 label === 'Search' ? '/#search' : 
                 label === 'Bookings' ? '/bookings' : 
-                '/profile' // <-- Yahan Profile ka link set kiya hai
+                '/profile'
               } 
               aria-current={active ? 'page' : undefined} 
               className={`flex min-w-[62px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold transition hover:bg-slate-50 ${active ? 'text-[#11a66a]' : 'text-slate-400 hover:text-slate-700'}`}
@@ -224,3 +239,4 @@ export default function Page() {
     </main>
   )
 }
+

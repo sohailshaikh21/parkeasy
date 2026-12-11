@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { ArrowLeft, CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
+import { toast } from "sonner";
 
 declare global {
   interface Window {
@@ -72,17 +73,31 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           });
 
           if (!error) {
-            // EMAIL BHEJNE KA NAYA LOGIC
+            // Slot kam karo
+            const { data: pData } = await supabase.from("parkings").select("available_slots").eq("id", parkingId).single();
+            if (pData && pData.available_slots > 0) {
+              await supabase.from("parkings").update({ available_slots: pData.available_slots - 1 }).eq("id", parkingId);
+            }
+
+            // NAYA: User ke liye Notification
+            if (user?.id) {
+              await supabase.from("notifications").insert({
+                user_id: user.id,
+                title: "Booking Confirmed! 🎉",
+                message: `Your booking ${randomCode} is confirmed.`
+              });
+            }
+
+            // Email bhejo
             if (user?.email) {
-              const { data: pData } = await supabase.from("parkings").select("name").eq("id", parkingId).single();
-              
+              const { data: pNameData } = await supabase.from("parkings").select("name").eq("id", parkingId).single();
               await fetch("/api/send-email", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   email: user.email,
                   bookingCode: randomCode,
-                  parkingName: pData?.name || "Parking",
+                  parkingName: pNameData?.name || "Parking",
                   totalPrice: amount
                 })
               });
@@ -90,8 +105,9 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
 
             setBookingCode(randomCode);
             setIsSuccess(true);
+            toast.success("Booking Confirmed! Email sent.");
           } else {
-            alert("Error saving booking.");
+            toast.error("Error saving booking to database.");
           }
           setIsProcessing(false);
         },
@@ -104,7 +120,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
 
     } catch (error) {
       console.error(error);
-      alert("Something went wrong.");
+      toast.error("Something went wrong initializing payment.");
       setIsProcessing(false);
     }
   };
