@@ -11,54 +11,69 @@ export default function StaffScannerPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   
-  // Camera States
+  // Camera Scanner States
   const [isScanning, setIsScanning] = useState(false);
   const qrCodeRef = useRef<Html5Qrcode | null>(null);
 
-  // Camera Start/Stop Function
-  const toggleScanner = async () => {
-    if (isScanning) {
-      // Stop Scanner
-      if (qrCodeRef.current) {
+  // Camera band karne ka function (Agar page change ho ya scan ho jaye)
+  const stopScanner = async () => {
+    if (qrCodeRef.current) {
+      try {
         await qrCodeRef.current.stop();
         qrCodeRef.current.clear();
-        qrCodeRef.current = null;
+      } catch (error) {
+        console.log("Scanner stop error:", error);
       }
-      setIsScanning(false);
+      qrCodeRef.current = null;
+    }
+    setIsScanning(false);
+  };
+
+  // Jab page close ho toh camera band ho jaye
+  useEffect(() => {
+    return () => {
+      stopScanner();
+    };
+  }, []);
+
+  // Camera Start/Stop Toggle
+  const toggleScanner = async () => {
+    if (isScanning) {
+      stopScanner();
     } else {
-      // Start Scanner
       setIsScanning(true);
       setMessage("");
       setBooking(null);
       
-      // Thoda wait karo taaki div render ho jaye
+      // Thoda delay taaki UI render ho jaye
       setTimeout(async () => {
         try {
           const html5QrCode = new Html5Qrcode("reader");
           qrCodeRef.current = html5QrCode;
           
           await html5QrCode.start(
-            { facingMode: "environment" }, // Back camera use karega
+            { facingMode: "environment" }, // Back camera prefer karega
             { fps: 10, qrbox: { width: 250, height: 250 } },
             (decodedText) => {
-              // Jab QR scan ho jaye
-              html5QrCode.stop(); // Scan hone ke baad camera band karo
-              setIsScanning(false);
-              setCode(decodedText); // Scanned code input me daalo
-              handleSearch(null, decodedText); // Auto search karo
+              // Jab QR successfully scan ho jaye
+              stopScanner(); 
+              setCode(decodedText);
+              handleSearch(null, decodedText); // Auto search trigger
             },
-            (error) => { /* ignore scan errors */ }
+            (error) => {
+              // Ignore scanning errors (ye har frame pe aata hai jab tak QR na mile)
+            }
           );
         } catch (err) {
-          console.error("Camera error:", err);
-          setMessage("❌ Camera access denied or not found. Please use manual entry.");
+          console.error("Camera access error:", err);
+          setMessage("❌ Camera access denied. Please use manual entry.");
           setIsScanning(false);
         }
-      }, 100);
+      }, 200);
     }
   };
 
-  // Search Function (Ab direct code bhi pass kar sakte hain)
+  // Search Function (Manual & Auto Camera dono ke liye)
   async function handleSearch(e: React.FormEvent | null, scannedCode?: string) {
     if (e) e.preventDefault();
     const searchCode = scannedCode || code;
@@ -83,7 +98,7 @@ export default function StaffScannerPage() {
     setLoading(false);
   }
 
-  // Entry/Exit update function
+  // Entry/Exit Status Update
   async function handleStatusUpdate(newStatus: string) {
     if (!booking) return;
     setLoading(true);
@@ -96,39 +111,44 @@ export default function StaffScannerPage() {
     if (error) {
       setMessage("❌ Error updating status.");
     } else {
-      setMessage(`✅ Booking successfully marked as ${newStatus.toUpperCase()}!`);
+      setMessage(`✅ Booking marked as ${newStatus.toUpperCase()}!`);
       setBooking({ ...booking, status: newStatus });
     }
     setLoading(false);
   }
 
   return (
-    <main className="min-h-screen bg-[#0B1220] p-5 flex flex-col items-center pt-10 text-white">
+    <main className="min-h-screen bg-[#0B1220] p-5 flex flex-col items-center pt-8 text-white">
       <div className="w-full max-w-md">
         
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <ShieldCheck size={48} className="mx-auto text-[#16C784] mb-3" />
-          <h1 className="text-2xl font-extrabold">Staff Gate Scanner</h1>
+          <h1 className="text-2xl font-extrabold">Staff Scanner</h1>
           <p className="text-slate-400 text-sm mt-1">Scan QR or enter code manually</p>
         </div>
 
-        {/* Camera Scanner Section */}
+        {/* Camera Scanner UI */}
         <div className="mb-6">
           <button 
             onClick={toggleScanner}
-            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-bold transition ${isScanning ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-[#16C784]/10 text-[#16C784] border border-[#16C784]/50 hover:bg-[#16C784]/20'}`}
+            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-bold transition ${isScanning ? 'bg-red-500/20 text-red-400 border border-red-500/50' : 'bg-[#16C784] text-[#062b1d] hover:bg-[#0fbb78]'}`}
           >
-            {isScanning ? <><CameraOff size={20} /> Stop Camera</> : <><Camera size={20} /> Start Camera Scan</>}
+            {isScanning ? <><CameraOff size={20} /> Stop Camera</> : <><Camera size={20} /> Open Camera Scanner</>}
           </button>
           
-          <div className={`mt-4 overflow-hidden rounded-xl ${isScanning ? 'block' : 'hidden'}`}>
+          {/* Camera Video Container */}
+          <div className={`mt-4 overflow-hidden rounded-xl border border-slate-700 ${isScanning ? 'block' : 'hidden'}`}>
             <div id="reader" className="w-full"></div>
           </div>
         </div>
 
-        <div className="text-center text-xs font-bold text-slate-500 mb-4 uppercase tracking-widest">- OR -</div>
+        <div className="flex items-center gap-2 mb-4">
+          <div className="h-px flex-1 bg-slate-700"></div>
+          <span className="text-xs font-bold text-slate-500 uppercase">Or</span>
+          <div className="h-px flex-1 bg-slate-700"></div>
+        </div>
 
-        {/* Manual Entry Section */}
+        {/* Manual Entry Form */}
         <form onSubmit={(e) => handleSearch(e)} className="flex gap-2">
           <input 
             type="text" 
@@ -137,13 +157,13 @@ export default function StaffScannerPage() {
             onChange={(e) => setCode(e.target.value)}
             className="flex-1 rounded-xl bg-slate-800 border border-slate-700 px-4 py-3 text-lg font-mono font-bold uppercase outline-none focus:border-[#16C784] text-white"
           />
-          <button type="submit" disabled={loading} className="bg-[#16C784] text-[#062b1d] px-6 rounded-xl font-bold hover:bg-[#0fbb78]">
+          <button type="submit" disabled={loading} className="bg-[#16C784] text-[#062b1d] px-6 rounded-xl font-bold hover:bg-[#0fbb78] transition">
             {loading ? "..." : <Search size={24} />}
           </button>
         </form>
 
         {message && (
-          <div className="mt-4 p-3 rounded-xl bg-slate-800 text-center text-sm font-bold">
+          <div className="mt-4 p-3 rounded-xl bg-slate-800 text-center text-sm font-bold border border-slate-700">
             {message}
           </div>
         )}

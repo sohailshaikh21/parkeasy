@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { ArrowLeft, MapPin, CalendarDays, Ticket, Clock, CheckCircle2, XCircle, Loader2, Star, X } from "lucide-react";
-import { toast } from "sonner"; // <-- Import kiya
+import { toast } from "sonner";
 
 export default function MyBookingsPage() {
   const [bookings, setBookings] = useState<any[]>([]);
@@ -44,21 +44,38 @@ export default function MyBookingsPage() {
     }
   }
 
-  async function handleCancel(bookingId: string, parkingId: string) {
+  async function handleCancel(bookingId: string, parkingId: string, paymentId: string | null, amount: number) {
     if (!confirm("Are you sure you want to cancel this booking?")) return;
     setCancellingId(bookingId);
 
     try {
+      // 1. Agar Payment ID hai, toh Razorpay se Refund karwao
+      if (paymentId) {
+        const refundRes = await fetch("/api/refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ payment_id: paymentId, amount: amount }),
+        });
+
+        if (!refundRes.ok) {
+          throw new Error("Refund failed at Razorpay.");
+        }
+      }
+
+      // 2. Booking status 'cancelled' karo
       await supabase.from("bookings").update({ status: 'cancelled' }).eq("id", bookingId);
+
+      // 3. Parking ki slots wapas badhao
       const { data: pData } = await supabase.from("parkings").select("available_slots").eq("id", parkingId).single();
       if (pData) {
         await supabase.from("parkings").update({ available_slots: pData.available_slots + 1 }).eq("id", parkingId);
       }
-      toast.success("Booking cancelled successfully!"); // <-- Toast
+
+      toast.success("Booking cancelled & Refund Initiated!");
       fetchBookings();
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error("Error cancelling booking."); // <-- Toast
+      toast.error(error.message || "Error cancelling booking.");
     } finally {
       setCancellingId(null);
     }
@@ -81,13 +98,13 @@ export default function MyBookingsPage() {
 
       if (error) throw error;
 
-      toast.success("Thank you for your review!"); // <-- Toast
+      toast.success("Thank you for your review!");
       setReviewBooking(null);
       setComment("");
       setRating(5);
       fetchBookings();
     } catch (error: any) {
-      toast.error("Error submitting review: " + error.message); // <-- Toast
+      toast.error("Error submitting review: " + error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -155,7 +172,7 @@ export default function MyBookingsPage() {
                       
                       <div className="mt-2 flex flex-col gap-2">
                         {booking.status === 'confirmed' && (
-                          <button onClick={() => handleCancel(booking.id, booking.parking_id)} disabled={cancellingId === booking.id} className="flex w-full justify-center items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-[10px] font-bold text-red-600 hover:bg-red-100">
+                          <button onClick={() => handleCancel(booking.id, booking.parking_id, booking.payment_id, booking.total_price)} disabled={cancellingId === booking.id} className="flex w-full justify-center items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-[10px] font-bold text-red-600 hover:bg-red-100">
                             {cancellingId === booking.id ? <Loader2 size={12} className="animate-spin"/> : <XCircle size={12}/>} Cancel
                           </button>
                         )}

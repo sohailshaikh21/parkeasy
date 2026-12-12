@@ -61,6 +61,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           const startDate = new Date(startTime);
           const endDate = new Date(startDate.getTime() + parseInt(duration) * 60 * 60 * 1000);
 
+          // 1. Booking save karo (Payment ID ke saath)
           const { error } = await supabase.from("bookings").insert({
             booking_code: randomCode,
             parking_id: parkingId,
@@ -69,17 +70,18 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
             user_id: user?.id,
             vehicle_number: plateNumber,
             start_time: startDate.toISOString(),
-            end_time: endDate.toISOString()
+            end_time: endDate.toISOString(),
+            payment_id: response.razorpay_payment_id // <-- Naya
           });
 
           if (!error) {
-            // Slot kam karo
-            const { data: pData } = await supabase.from("parkings").select("available_slots").eq("id", parkingId).single();
+            // 2. Slot kam karo
+            const { data: pData } = await supabase.from("parkings").select("available_slots, host_id, name").eq("id", parkingId).single();
             if (pData && pData.available_slots > 0) {
               await supabase.from("parkings").update({ available_slots: pData.available_slots - 1 }).eq("id", parkingId);
             }
 
-            // NAYA: User ke liye Notification
+            // 3. User ko Notification
             if (user?.id) {
               await supabase.from("notifications").insert({
                 user_id: user.id,
@@ -88,16 +90,24 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
               });
             }
 
-            // Email bhejo
+            // 4. Host ko Notification (Naya)
+            if (pData?.host_id) {
+              await supabase.from("notifications").insert({
+                user_id: pData.host_id,
+                title: "New Booking! 💰",
+                message: `Your parking ${pData.name} was booked for ₹${amount}.`
+              });
+            }
+
+            // Email bhejo (User ko)
             if (user?.email) {
-              const { data: pNameData } = await supabase.from("parkings").select("name").eq("id", parkingId).single();
               await fetch("/api/send-email", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   email: user.email,
                   bookingCode: randomCode,
-                  parkingName: pNameData?.name || "Parking",
+                  parkingName: pData?.name || "Parking",
                   totalPrice: amount
                 })
               });

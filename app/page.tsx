@@ -40,11 +40,15 @@ const steps = [
 ]
 
 export default function Page() {
-  const [location, setLocation] = useState('San Francisco, CA')
+  const [location, setLocation] = useState('')
   const [duration, setDuration] = useState('2 hours')
   const [status, setStatus] = useState<'ready' | 'loading' | 'error'>('loading')
   const [saved, setSaved] = useState<string[]>([])
+  
+  // Original data
   const [spots, setSpots] = useState<ParkingSpot[]>([])
+  // Filtered data (jo screen par dikhega)
+  const [filteredSpots, setFilteredSpots] = useState<ParkingSpot[]>([])
 
   useEffect(() => {
     async function fetchParkings() {
@@ -72,6 +76,7 @@ export default function Page() {
             longitude: dbSpot.longitude
           }))
           setSpots(formattedData)
+          setFilteredSpots(formattedData) // Shuru me sab dikhao
         }
         setStatus('ready')
       } catch (err: any) {
@@ -84,10 +89,29 @@ export default function Page() {
 
   function searchParking() {
     setStatus('loading')
-    window.setTimeout(() => {
-      if (location.toLowerCase().includes('offline')) setStatus('error')
-      else setStatus('ready')
-    }, 650)
+    
+    // 1 second ka loading delay taaki user ko feel ho ki search ho raha hai
+    setTimeout(() => {
+      if (location.toLowerCase().includes('offline')) {
+        setStatus('error')
+        return
+      }
+
+      const query = location.toLowerCase().trim()
+      
+      // Agar search bar khaali hai, toh saari parkings dikhao
+      if (query === '') {
+        setFilteredSpots(spots)
+      } else {
+        // Nahi toh naam ya area se filter karo
+        const result = spots.filter((spot) => 
+          spot.name.toLowerCase().includes(query) || 
+          spot.area.toLowerCase().includes(query)
+        )
+        setFilteredSpots(result)
+      }
+      setStatus('ready')
+    }, 600)
   }
 
   function toggleSaved(name: string) {
@@ -135,22 +159,12 @@ export default function Page() {
               <label htmlFor="location" className="mb-2 block pl-1 text-[11px] font-bold uppercase tracking-[1.05px] text-slate-400">Where are you going?</label>
               <div className="flex items-center gap-3 rounded-[14px] border border-slate-100 bg-[#fbfcfd] px-3.5 py-3">
                 <MapPin size={19} className="shrink-0 text-[#16C784]" />
-                <input id="location" value={location} onChange={(event) => setLocation(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-[#0B1220] outline-none placeholder:text-slate-400" placeholder="Enter an address or place" />
+                <input id="location" value={location} onChange={(event) => setLocation(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-[#0B1220] outline-none placeholder:text-slate-400" placeholder="Search by area or name (e.g. Koramangala)" />
                 {location && <button aria-label="Clear location" onClick={() => setLocation('')} className="rounded-full p-1 text-slate-400 hover:bg-slate-100"><X size={15} /></button>}
-                <button onClick={() => setLocation('San Francisco, CA')} className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-[#16a36d] hover:text-[#0b754b]"><Navigation size={14} /> <span className="hidden sm:inline">Current</span></button>
               </div>
-              <div className="mt-3 grid grid-cols-[1fr_1fr] gap-2.5">
-                <label className="flex min-w-0 items-center gap-2.5 rounded-[14px] border border-slate-100 px-3 py-3 transition focus-within:border-[#16C784]">
-                  <CalendarDays size={17} className="shrink-0 text-slate-400" />
-                  <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[.8px] text-slate-400">Arriving</span><input aria-label="Arrival date and time" type="datetime-local" defaultValue="2026-12-01T10:00" className="mt-0.5 w-full min-w-0 bg-transparent text-[12px] font-semibold text-[#0B1220] outline-none" /></span>
-                </label>
-                <label className="flex min-w-0 items-center gap-2.5 rounded-[14px] border border-slate-100 px-3 py-3 transition focus-within:border-[#16C784]">
-                  <Clock3 size={17} className="shrink-0 text-slate-400" />
-                  <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-[.8px] text-slate-400">Duration</span><span className="relative mt-0.5 block"><select aria-label="Parking duration" value={duration} onChange={(event) => setDuration(event.target.value)} className="w-full appearance-none bg-transparent pr-5 text-[13px] font-semibold text-[#0B1220] outline-none"><option>1 hour</option><option>2 hours</option><option>4 hours</option><option>All day</option></select><ChevronDown size={13} className="pointer-events-none absolute right-0 top-1 text-slate-500" /></span></span>
-                </label>
-              </div>
-              <button onClick={searchParking} disabled={!location.trim() || status === 'loading'} className="mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#16C784] text-[14px] font-bold text-[#062b1d] shadow-[0_6px_16px_rgba(22,199,132,.2)] transition hover:-translate-y-0.5 hover:bg-[#0fbb78] hover:shadow-[0_9px_20px_rgba(22,199,132,.26)] disabled:cursor-not-allowed disabled:opacity-70">
-                {status === 'loading' ? <><span className="size-4 animate-spin rounded-full border-2 border-[#062b1d]/25 border-t-[#062b1d]" /> Finding your spot…</> : <><Search size={17} strokeWidth={2.5} /> Search parking <ArrowRight size={16} /></>}
+              
+              <button onClick={searchParking} disabled={status === 'loading'} className="mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#16C784] text-[14px] font-bold text-[#062b1d] shadow-[0_6px_16px_rgba(22,199,132,.2)] transition hover:-translate-y-0.5 hover:bg-[#0fbb78] hover:shadow-[0_9px_20px_rgba(22,199,132,.26)] disabled:cursor-not-allowed disabled:opacity-70">
+                {status === 'loading' ? <><span className="size-4 animate-spin rounded-full border-2 border-[#062b1d]/25 border-t-[#062b1d]" /> Searching…</> : <><Search size={17} strokeWidth={2.5} /> Search parking</>}
               </button>
             </div>
             <div className="mt-4 flex items-center gap-2 pl-1 text-[11px] text-slate-400"><ShieldCheck size={14} className="text-[#16C784]" /> Free cancellation on most bookings</div>
@@ -178,19 +192,19 @@ export default function Page() {
           
           <div className="mb-8">
             <h2 className="text-[24px] font-extrabold tracking-[-.8px] mb-4">Explore on Map</h2>
-            <MapView spots={spots} />
+            <MapView spots={filteredSpots} />
           </div>
 
           <div className="mb-5 flex items-end justify-between gap-4">
-            <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[1.6px] text-[#15a86c]">Handpicked for you</p><h2 className="text-[24px] font-extrabold tracking-[-.8px] sm:text-[28px]">Popular nearby</h2><p className="mt-1 text-[12px] text-slate-400">The best spots around San Francisco</p></div>
-            <button className="mb-1 flex shrink-0 items-center gap-1 text-[12px] font-bold text-[#128855] transition hover:gap-2">View all <ArrowRight size={14} /></button>
+            <div><p className="mb-1 text-[10px] font-bold uppercase tracking-[1.6px] text-[#15a86c]">Handpicked for you</p><h2 className="text-[24px] font-extrabold tracking-[-.8px] sm:text-[28px]">Popular nearby</h2></div>
+            <span className="text-[12px] font-bold text-slate-400">{filteredSpots.length} spots found</span>
           </div>
           
           {status === 'error' ? <div className="rounded-[20px] border border-red-100 bg-white px-5 py-10 text-center shadow-sm"><div className="mx-auto grid size-12 place-items-center rounded-2xl bg-red-50 text-[#DC2626]"><X size={22} /></div><h3 className="mt-3 text-[16px] font-bold">Couldn’t load parking</h3><p className="mt-1 text-[13px] text-slate-500">Check database connection or try again.</p><button onClick={searchParking} className="mt-4 rounded-xl bg-[#16C784] px-5 py-2.5 text-[12px] font-bold text-[#062b1d] hover:bg-[#0fbb78]">Try again</button></div> 
           : status === 'loading' ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[1,2,3,4].map((i) => <div key={i} className="overflow-hidden rounded-[18px] border border-slate-100 bg-white"><div className="h-[155px] animate-pulse bg-slate-100"/><div className="p-4"><div className="h-4 w-3/4 animate-pulse rounded bg-slate-100"/><div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-slate-100"/><div className="mt-5 h-7 w-full animate-pulse rounded bg-slate-100"/></div></div>)}</div> 
-          : spots.length === 0 ? <div className="rounded-[20px] border border-slate-100 bg-white px-5 py-10 text-center shadow-sm"><h3 className="mt-3 text-[16px] font-bold">No parking found in DB</h3><p className="mt-1 text-[13px] text-slate-500">Add data in Supabase to see it here.</p></div> 
+          : filteredSpots.length === 0 ? <div className="rounded-[20px] border border-slate-100 bg-white px-5 py-10 text-center shadow-sm"><div className="mx-auto grid size-14 place-items-center rounded-full bg-[#eaf8f0] text-[#16a76d]"><MapPin size={24} /></div><h3 className="mt-3 text-[16px] font-bold">No parking found</h3><p className="mt-1 text-[13px] text-slate-500">Try searching for a different area like "Koramangala" or "Indiranagar".</p><button onClick={() => { setLocation(''); setFilteredSpots(spots); }} className="mt-4 rounded-xl bg-[#16C784] px-5 py-2.5 text-[12px] font-bold text-[#062b1d] hover:bg-[#0fbb78]">Clear Search</button></div> 
           : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {spots.map((spot) => (
+            {filteredSpots.map((spot) => (
               <Link key={spot.id} href={`/detail/${spot.id}`} className="group block overflow-hidden rounded-[18px] border border-slate-100 bg-white shadow-[0_3px_12px_rgba(15,23,42,.035)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_12px_26px_rgba(15,23,42,.1)]">
                 <div className="relative h-[166px] overflow-hidden bg-slate-100"><Image src={spot.image} alt={`Parking at ${spot.name}`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 280px" className="object-cover transition duration-500 group-hover:scale-105" /><span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-[#0b754b] shadow-sm">{spot.tag}</span><button aria-label={`Save ${spot.name}`} onClick={(e) => {e.preventDefault(); toggleSaved(spot.name)}} className={`absolute right-3 top-3 grid size-8 place-items-center rounded-full bg-white/95 shadow-sm transition hover:scale-105 ${saved.includes(spot.name) ? 'text-red-500' : 'text-slate-500'}`}><Heart size={16} fill={saved.includes(spot.name) ? 'currentColor' : 'none'} /></button><span className="absolute bottom-3 left-3 rounded-full bg-[#e4fbef] px-2.5 py-1 text-[10px] font-bold text-[#0a7e4e]">{spot.slots} spots left</span></div>
                 <div className="p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-[14px] font-bold tracking-[-.2px]">{spot.name}</h3><p className="mt-1 truncate text-[11px] text-slate-500">{spot.area}</p></div><span className="flex shrink-0 items-center gap-1 rounded-md bg-[#fff9e9] px-1.5 py-1 text-[11px] font-bold text-[#a77713]"><Star size={12} fill="currentColor" />{spot.rating}</span></div><div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3"><div><span className="text-[20px] font-extrabold tracking-[-.8px]">₹{spot.price}</span><span className="text-[11px] text-slate-400"> / hour</span></div><span className="text-[10px] text-slate-400">{spot.distance}</span></div></div>
@@ -239,4 +253,3 @@ export default function Page() {
     </main>
   )
 }
-
