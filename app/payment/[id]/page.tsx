@@ -2,7 +2,7 @@
 
 import { useState, use } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { ArrowLeft, CheckCircle2, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
   const resolvedParams = use(params);
   const parkingId = resolvedParams.id;
   const searchParams = useSearchParams();
+  const router = useRouter();
 
   const vehicleId = searchParams.get("vehicle");
   const duration = searchParams.get("duration") || "2";
@@ -31,15 +32,39 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
     setIsProcessing(true);
 
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast.error("Please login first!");
+        router.push("/login");
+        return;
+      }
+
+      // Booking Code pehle hi generate kar lete hain
+      const randomCode = `PR-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      const startDate = new Date(startTime);
+      const endDate = new Date(startDate.getTime() + parseInt(duration) * 60 * 60 * 1000);
+
+      // 1. Backend API ko saari details bhejo (Webhook ke liye)
       const res = await fetch("/api/razorpay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount }),
+        body: JSON.stringify({ 
+          amount: amount,
+          parkingId: parkingId,
+          userId: user.id,
+          vehicleId: vehicleId,
+          duration: duration,
+          startTime: startDate.toISOString(),
+          endTime: endDate.toISOString(),
+          bookingCode: randomCode
+        }),
       });
+      
       const order = await res.json();
 
       if (!order.id) throw new Error("Order creation failed");
 
+      // 2. Razorpay Popup Options
       const options = {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         amount: order.amount,
@@ -49,48 +74,40 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
         order_id: order.id,
         
         handler: async function (response: any) {
-          const { data: { user } } = await supabase.auth.getUser();
-          const randomCode = `PR-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-
+          // 3. Payment Success par Frontend se bhi save karo (Webhook ka backup)
           let plateNumber = "Unknown";
           if (vehicleId) {
             const { data: vData } = await supabase.from("vehicles").select("plate_number").eq("id", vehicleId).single();
             if (vData) plateNumber = vData.plate_number;
           }
 
-          const startDate = new Date(startTime);
-          const endDate = new Date(startDate.getTime() + parseInt(duration) * 60 * 60 * 1000);
-
-          // 1. Booking save karo (Payment ID ke saath)
           const { error } = await supabase.from("bookings").insert({
             booking_code: randomCode,
             parking_id: parkingId,
             duration_hours: parseInt(duration),
             total_price: amount,
-            user_id: user?.id,
+            user_id: user.id,
             vehicle_number: plateNumber,
             start_time: startDate.toISOString(),
             end_time: endDate.toISOString(),
-            payment_id: response.razorpay_payment_id // <-- Naya
+            payment_id: response.razorpay_payment_id
           });
 
           if (!error) {
-            // 2. Slot kam karo
+            // Slot kam karo
             const { data: pData } = await supabase.from("parkings").select("available_slots, host_id, name").eq("id", parkingId).single();
             if (pData && pData.available_slots > 0) {
               await supabase.from("parkings").update({ available_slots: pData.available_slots - 1 }).eq("id", parkingId);
             }
 
-            // 3. User ko Notification
-            if (user?.id) {
-              await supabase.from("notifications").insert({
-                user_id: user.id,
-                title: "Booking Confirmed! 🎉",
-                message: `Your booking ${randomCode} is confirmed.`
-              });
-            }
+            // User ko Notification
+            await supabase.from("notifications").insert({
+              user_id: user.id,
+              title: "Booking Confirmed! 🎉",
+              message: `Your booking ${randomCode} is confirmed.`
+            });
 
-            // 4. Host ko Notification (Naya)
+            // Host ko Notification
             if (pData?.host_id) {
               await supabase.from("notifications").insert({
                 user_id: pData.host_id,
@@ -99,7 +116,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
               });
             }
 
-            // Email bhejo (User ko)
+            // Email bhejo
             if (user?.email) {
               await fetch("/api/send-email", {
                 method: "POST",
@@ -121,7 +138,7 @@ export default function PaymentPage({ params }: { params: Promise<{ id: string }
           }
           setIsProcessing(false);
         },
-        prefill: { name: "Test User", email: "test@example.com" },
+        prefill: { name: "Test User", email: user.email || "test@example.com" },
         theme: { color: "#16C784" },
       };
 

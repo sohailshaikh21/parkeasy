@@ -3,7 +3,8 @@ import Razorpay from "razorpay";
 
 export async function POST(req: Request) {
   try {
-    const { amount } = await req.json();
+    const body = await req.json();
+    const { amount, parkingId, userId, vehicleId, duration, startTime, endTime, bookingCode } = body;
 
     const instance = new Razorpay({
       key_id: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID!,
@@ -11,9 +12,18 @@ export async function POST(req: Request) {
     });
 
     const options = {
-      amount: amount * 100, // Razorpay amount in paise
+      amount: amount * 100, 
       currency: "INR",
-      receipt: `receipt_${Date.now()}`,
+      receipt: bookingCode,
+      notes: {
+        parking_id: parkingId,
+        user_id: userId,
+        vehicle_id: vehicleId,
+        duration: duration,
+        start_time: startTime,
+        end_time: endTime,
+        booking_code: bookingCode
+      }
     };
 
     const order = await instance.orders.create(options);

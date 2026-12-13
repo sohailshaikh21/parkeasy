@@ -45,10 +45,11 @@ export default function Page() {
   const [status, setStatus] = useState<'ready' | 'loading' | 'error'>('loading')
   const [saved, setSaved] = useState<string[]>([])
   
-  // Original data
   const [spots, setSpots] = useState<ParkingSpot[]>([])
-  // Filtered data (jo screen par dikhega)
   const [filteredSpots, setFilteredSpots] = useState<ParkingSpot[]>([])
+  
+  // User State (Header dynamic karne ke liye)
+  const [user, setUser] = useState<any>(null)
 
   useEffect(() => {
     async function fetchParkings() {
@@ -76,7 +77,7 @@ export default function Page() {
             longitude: dbSpot.longitude
           }))
           setSpots(formattedData)
-          setFilteredSpots(formattedData) // Shuru me sab dikhao
+          setFilteredSpots(formattedData)
         }
         setStatus('ready')
       } catch (err: any) {
@@ -85,25 +86,26 @@ export default function Page() {
       }
     }
     fetchParkings()
+
+    // User Check
+    async function getUser() {
+      const { data } = await supabase.auth.getUser()
+      setUser(data.user)
+    }
+    getUser()
   }, [])
 
   function searchParking() {
     setStatus('loading')
-    
-    // 1 second ka loading delay taaki user ko feel ho ki search ho raha hai
     setTimeout(() => {
       if (location.toLowerCase().includes('offline')) {
         setStatus('error')
         return
       }
-
       const query = location.toLowerCase().trim()
-      
-      // Agar search bar khaali hai, toh saari parkings dikhao
       if (query === '') {
         setFilteredSpots(spots)
       } else {
-        // Nahi toh naam ya area se filter karo
         const result = spots.filter((spot) => 
           spot.name.toLowerCase().includes(query) || 
           spot.area.toLowerCase().includes(query)
@@ -141,9 +143,16 @@ export default function Page() {
               List Your Space
             </Link>
 
-            <Link href="/login" className="grid h-9 px-4 place-items-center rounded-full bg-[#e7f5ef] text-[11px] sm:text-[12px] font-bold text-[#178c60] ring-2 ring-white hover:bg-[#16C784] hover:text-white transition">
-              Login
-            </Link>
+            {/* DYNAMIC LOGIN/PROFILE BUTTON */}
+            {user ? (
+              <Link href="/profile" className="grid size-9 place-items-center rounded-full bg-[#16C784]/20 text-[#0b754b] font-bold ring-2 ring-white hover:bg-[#16C784] hover:text-white transition">
+                {user.email?.charAt(0).toUpperCase()}
+              </Link>
+            ) : (
+              <Link href="/login" className="grid h-9 px-4 place-items-center rounded-full bg-[#e7f5ef] text-[11px] sm:text-[12px] font-bold text-[#178c60] ring-2 ring-white hover:bg-[#16C784] hover:text-white transition">
+                Login
+              </Link>
+            )}
           </div>
         </div>
       </header>
